@@ -40,6 +40,20 @@ class PersonalDictionaryTest {
         assertEquals(rows.toSet(), OrderedWords(rows,WordOrder.Recent).matchingWords("").toSet())
     }
 
+    @Test fun addingFromHistoryDoesNotRenameOrRemoveTheOriginalEntry() {
+        val selected = word("你好","ni hao",choice = Choice.Pin,count = 9)
+        val draft = WordDraft(DictionaryLanguage.Mandarin,selected)
+        assertNull(draft.previous)
+        assertEquals("ni hao",draft.reading)
+        val saved = word("测试","ce shi",manual = true)
+        assertEquals(saved.id,WordDraft(DictionaryLanguage.Mandarin,saved).previous)
+        val legacy = PersonalWord(learningId("历史"),"历史",
+            WordDetail("pinyin",listOf("li shi"),false,false,0,Stamp(),review=true),80,0,Choice.Normal,emptySet())
+        val entries = listOf(legacy,saved)
+        assertEquals(listOf(saved,legacy),OrderedWords(entries,WordOrder.Count,history=false).matchingWords(""))
+        assertEquals(entries,OrderedWords(entries,WordOrder.Count,history=true).matchingWords(""))
+    }
+
     @Test fun progressReportsOnlyMeasuredTotalsAndCommitCannotBeCancelled() {
         assertNull(ImportProgress(ImportStage.Preparing).fraction)
         assertNull(ImportProgress(ImportStage.Reading, 20).fraction)

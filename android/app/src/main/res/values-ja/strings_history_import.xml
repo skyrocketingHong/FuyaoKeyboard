@@ -1,17 +1,17 @@
 <resources>
-    <string name="dictionary_my_terms">自分の単語</string>
+    <string name="dictionary_my_terms">個人辞書</string>
     <string name="history_import_title">Rime から読み込む</string>
-    <string name="history_import_note">この端末の Rime の普通話の選択履歴を辞書に統合します。同じ単語は高い方の頻度とすべての読みを残します。</string>
+    <string name="history_import_note">この端末の Rime の普通話の選択記録を入力履歴に読み込みます。すぐにコードで検索でき、個人モデルの学習にも頻度を使えます。</string>
     <string name="history_import_file">Rime ファイルを読み込む</string>
     <string name="history_import_result">追加 %1$d 件、更新 %2$d 件、重複 %3$d 件、スキップ %4$d 件。</string>
-    <string name="history_import_total">普通話の登録語数は合計 %1$d 件です。</string>
+    <string name="history_import_total">普通話の入力履歴は現在 %1$d 語です。</string>
     <string name="history_import_failed">読み込めません。読み込み元、ファイルへのアクセス権と空き容量を確認してください。</string>
     <string name="history_import_no_snapshot">この端末の Rime の拼音履歴を読み込めませんでした。入力を終了して再試行するか、メニューからファイルを選択してください。</string>
     <string name="history_import_unchanged">変更はありません。重複 %1$d 件、スキップ %2$d 件。</string>
     <string name="history_import_preparing">読み込みを準備中…</string>
     <string name="history_import_reading">記録を読み込んで確認中…</string>
     <string name="history_import_merging">単語を統合中…</string>
-    <string name="history_import_committing">辞書を保存中…</string>
+    <string name="history_import_committing">入力履歴を保存中…</string>
     <string name="history_import_read">有効な記録を %1$d 件読み込みました</string>
     <string name="history_import_amount">%2$d 語中 %1$d 語</string>
     <string name="history_import_cancelled">読み込みをキャンセルしました。</string>

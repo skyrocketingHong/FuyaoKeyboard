@@ -1,17 +1,17 @@
 <resources>
-    <string name="dictionary_my_terms">Мои слова</string>
+    <string name="dictionary_my_terms">Мой словарь</string>
     <string name="history_import_title">Импорт из Rime</string>
-    <string name="history_import_note">Добавьте историю выбора слов на путунхуа из Rime на этом устройстве. Для повторов сохраняются наибольшая частота и все варианты чтения.</string>
+    <string name="history_import_note">Импортируйте выбранные слова на путунхуа из Rime в историю ввода. Их можно сразу найти по коду и использовать их частоты для обучения личной модели.</string>
     <string name="history_import_file">Импорт файла Rime</string>
     <string name="history_import_result">Добавлено %1$d, обновлено %2$d, повторов %3$d, пропущено %4$d.</string>
-    <string name="history_import_total">В разделе «Мои слова» на путунхуа теперь %1$d слов.</string>
+    <string name="history_import_total">В истории ввода на путунхуа теперь %1$d слов.</string>
     <string name="history_import_failed">Ошибка импорта. Проверьте источник, доступ к файлу и свободное место.</string>
     <string name="history_import_no_snapshot">Не удалось импортировать записи пиньинь из Rime на этом устройстве. Повторите попытку после завершения ввода или выберите в меню импорт файла Rime.</string>
     <string name="history_import_unchanged">Нет изменений. Повторов %1$d, пропущено %2$d.</string>
     <string name="history_import_preparing">Подготовка к импорту…</string>
     <string name="history_import_reading">Чтение и проверка записей…</string>
     <string name="history_import_merging">Объединение слов…</string>
-    <string name="history_import_committing">Сохранение словаря…</string>
+    <string name="history_import_committing">Сохранение истории ввода…</string>
     <string name="history_import_read">Прочитано допустимых записей %1$d</string>
     <string name="history_import_amount">%1$d из %2$d слов</string>
     <string name="history_import_cancelled">Импорт отменён.</string>

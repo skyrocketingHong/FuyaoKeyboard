@@ -1,17 +1,17 @@
 <resources>
-    <string name="dictionary_my_terms">我的詞條</string>
+    <string name="dictionary_my_terms">個人詞庫</string>
     <string name="history_import_title">從 Rime 匯入</string>
-    <string name="history_import_note">將本機 Rime 普通話選詞記錄合併至詞庫。同詞保留較高詞頻及所有讀音。</string>
+    <string name="history_import_note">將本機 Rime 的普通話選詞記錄匯入輸入歷史。匯入後即可按編碼查找，個人模型也能學習這些詞頻。</string>
     <string name="history_import_file">從 Rime 檔案匯入</string>
     <string name="history_import_result">新增 %1$d 筆，更新 %2$d 筆，重複 %3$d 筆，略過 %4$d 筆。</string>
-    <string name="history_import_total">普通話「我的詞條」現有 %1$d 個詞。</string>
+    <string name="history_import_total">普通話輸入歷史中現有 %1$d 個詞。</string>
     <string name="history_import_failed">匯入失敗，請檢查來源、檔案權限及可用空間。</string>
     <string name="history_import_no_snapshot">未能匯入本機 Rime 拼音記錄。請在閒置時重試，或在右上角選單選擇「從 Rime 檔案匯入」。</string>
     <string name="history_import_unchanged">沒有變動。重複 %1$d 筆，略過 %2$d 筆。</string>
     <string name="history_import_preparing">正在準備匯入…</string>
     <string name="history_import_reading">正在讀取並驗證記錄…</string>
     <string name="history_import_merging">正在合併詞條…</string>
-    <string name="history_import_committing">正在儲存詞庫…</string>
+    <string name="history_import_committing">正在儲存輸入歷史…</string>
     <string name="history_import_read">已讀取 %1$d 筆有效記錄</string>
     <string name="history_import_amount">%1$d / %2$d 個詞</string>
     <string name="history_import_cancelled">已取消匯入。</string>

@@ -82,13 +82,14 @@ private fun KeyboardPage.NativeDictionaryContent() {
         mutableStateOf(DictionaryLanguage.forMethod(args.method) ?: DictionaryLanguage.Mandarin)
     }
     var learning by rememberSaveable { mutableStateOf(false) }
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState { 3 }
     val personal = pager.currentPage == 1
+    val history = pager.currentPage == 2
     val selectTab = rememberTabSelection(pager)
     val migrationFailed by HistoryImports.migrationFailed.collectAsStateWithLifecycle()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !tools.busy) {
-            tools.importer.start(uri, tools.query(DictionaryLanguage.Mandarin, "personal"))
+            tools.importer.start(uri, tools.query(DictionaryLanguage.Mandarin, "history"))
         }
     }
     val selected = tools.selected
@@ -107,9 +108,16 @@ private fun KeyboardPage.NativeDictionaryContent() {
         }
     }
     val personalQuery = tools.query(language, "personal")
+    val historyQuery = tools.query(language, "history")
+    val currentQuery = if (history) historyQuery else personalQuery
     val catalogScroll = rememberLazyListState()
     val personalScroll = remember(personalQuery) { LazyListState() }
-    val viewport = if (personal) personalScroll else catalogScroll
+    val historyScroll = remember(historyQuery) { LazyListState() }
+    val viewport = when {
+        history -> historyScroll
+        personal -> personalScroll
+        else -> catalogScroll
+    }
     val picker: @Composable () -> Unit = {
         SettingsGroup {
             FuyaoChoicePreference(title = stringResource(R.string.native_dictionary_language),
@@ -119,29 +127,29 @@ private fun KeyboardPage.NativeDictionaryContent() {
                 onSelected = { value, _ -> language = value })
         }
     }
-    FuyaoBackHandler(personal && (selected != null || personalQuery.text.isNotEmpty())) {
-        if (selected != null) tools.selected = null else personalQuery.text = ""
+    FuyaoBackHandler((personal || history) && (selected != null || currentQuery.text.isNotEmpty())) {
+        if (selected != null) tools.selected = null else currentQuery.text = ""
     }
     WithHeader(if (selected == null) stringResource(R.string.native_dictionary_title)
         else stringResource(R.string.word_selected, selected.size)) {
         SettingsScaffold(scrollState = viewport, allowSampling = false, actions = {
             var menu by remember { mutableStateOf(false) }
-            if (personal && selected == null) {
+            if ((personal || history) && selected == null) {
                 Box {
                     var sorting by remember { mutableStateOf(false) }
                     FuyaoToolbarAction(AppSymbol.Sort, stringResource(R.string.word_order),
                         { sorting = true }, enabled = !tools.busy)
                     FuyaoDropdownMenu(sorting, { sorting = false }, WordOrder.entries.map { option ->
-                        AppDropdownItem(stringResource(option.label), selected = option == personalQuery.order) {
+                        AppDropdownItem(stringResource(option.label), selected = option == currentQuery.order) {
                             sorting = false
-                            if (personalQuery.order != option) {
-                                personalQuery.order = option
-                                personalScroll.requestScrollToItem(0)
+                            if (currentQuery.order != option) {
+                                currentQuery.order = option
+                                viewport.requestScrollToItem(0)
                             }
                         }
                     })
                 }
-                FuyaoToolbarAction(AppSymbol.Add, stringResource(R.string.add), {
+                if (personal) FuyaoToolbarAction(AppSymbol.Add, stringResource(R.string.add), {
                     tools.error = 0
                     tools.draft = WordDraft(language, null)
                 }, enabled = !tools.busy)
@@ -153,11 +161,11 @@ private fun KeyboardPage.NativeDictionaryContent() {
                 FuyaoToolbarAction(AppSymbol.Menu, stringResource(R.string.word_actions), { menu = true },
                     enabled = !tools.busy)
                 val items = if (selected == null) listOfNotNull(
-                    if (personal) AppDropdownItem(stringResource(R.string.select)) {
+                    if (personal || history) AppDropdownItem(stringResource(R.string.select)) {
                         menu = false
                         tools.selected = emptySet()
                     } else null,
-                    if (personal && language == DictionaryLanguage.Mandarin && !migrationFailed)
+                    if (history && language == DictionaryLanguage.Mandarin && !migrationFailed)
                         AppDropdownItem(stringResource(R.string.history_import_file)) {
                             menu = false
                             runCatching { filePicker.launch(arrayOf("*/*")) }.onFailure { tools.importer.pickerFailed() }
@@ -178,11 +186,12 @@ private fun KeyboardPage.NativeDictionaryContent() {
                 FuyaoDropdownMenu(menu, { menu = false }, items)
             }
         }, tabs = {
-            FuyaoTabs(listOf(stringResource(R.string.word_library), stringResource(R.string.lm_terms)),
+            FuyaoTabs(listOf(stringResource(R.string.word_library), stringResource(R.string.dictionary_my_terms),
+                stringResource(R.string.word_input_history)),
                 pager.currentPage, selectTab,
                 Modifier.pageDrag(viewport).padding(horizontal = AppUiTheme.spacing.paneOuterInset))
         }) { padding ->
-            FuyaoPager(pager, onSettled = { if (it == 0) tools.selected = null }) { tab ->
+            FuyaoPager(pager, onSettled = { tools.selected = null; tools.deleting = null }) { tab ->
                 if (tab == 0) {
                     DictionaryCatalog(language, catalogScroll, padding, picker, tools, migrationFailed,
                         showWords = { selectTab(1) }
@@ -191,9 +200,11 @@ private fun KeyboardPage.NativeDictionaryContent() {
                         navigate(SettingsRoute.DictionaryResource(method, resource.id))
                     }
                 } else {
-                    PersonalWordList(language, tools, personalQuery, personalScroll, padding, picker,
-                        pending?.takeIf { personal && adding == null && tools.draft == null && it.first == language.method },
-                        migrationFailed)
+                    PersonalWordList(language, tools, if (tab == 2) historyQuery else personalQuery,
+                        if (tab == 2) historyScroll else personalScroll, padding, picker,
+                        pending?.takeIf { tab == 1 && personal && adding == null &&
+                            tools.draft == null && it.first == language.method },
+                        migrationFailed, history = tab == 2, active = pager.currentPage == tab)
                 }
             }
         }

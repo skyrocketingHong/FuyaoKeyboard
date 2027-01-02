@@ -191,7 +191,7 @@ private fun LearningOverview(snapshot: LearningView) {
         ValueItem(stringResource(R.string.learn_new),snapshot.added.toString()),
         ValueItem(stringResource(R.string.learn_recalled),recalled.size.toString() + " / " +
             ratio(recalled.count { it.personalPicked },recalled.size)),
-        ValueItem(stringResource(R.string.lm_terms),snapshot.termCount.toString()),
+        ValueItem(stringResource(R.string.word_text),snapshot.termCount.toString()),
         ValueItem(stringResource(R.string.learn_links),snapshot.links.toString()),
         ValueItem(stringResource(R.string.lm_hits),ratio(rows.count { it.hit },rows.size)),
         ValueItem(stringResource(R.string.lm_first),ratio(selected.count { it.position==1 },selected.size)),

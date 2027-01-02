@@ -1,17 +1,17 @@
 <resources>
-    <string name="dictionary_my_terms">내 단어</string>
+    <string name="dictionary_my_terms">개인 사전</string>
     <string name="history_import_title">Rime에서 가져오기</string>
-    <string name="history_import_note">이 기기의 Rime 중국어 선택 기록을 사전에 합칩니다. 같은 단어는 더 높은 빈도와 모든 발음을 유지합니다.</string>
+    <string name="history_import_note">기기의 Rime 중국어 선택 기록을 입력 기록으로 가져옵니다. 코드로 바로 찾을 수 있으며 개인 모델이 사용 빈도를 학습합니다.</string>
     <string name="history_import_file">Rime 파일 가져오기</string>
     <string name="history_import_result">추가 %1$d개, 업데이트 %2$d개, 중복 %3$d개, 건너뜀 %4$d개.</string>
-    <string name="history_import_total">내 중국어 단어 총 %1$d개.</string>
+    <string name="history_import_total">중국어 입력 기록에 단어가 %1$d개 있습니다.</string>
     <string name="history_import_failed">가져오지 못했습니다. 원본, 파일 권한과 여유 공간을 확인하세요.</string>
     <string name="history_import_no_snapshot">이 기기의 Rime 병음 기록을 가져오지 못했습니다. 입력을 마친 후 다시 시도하거나 메뉴에서 Rime 파일을 가져오세요.</string>
     <string name="history_import_unchanged">변경 사항이 없습니다. 중복 %1$d개, 건너뜀 %2$d개.</string>
     <string name="history_import_preparing">가져오기 준비 중…</string>
     <string name="history_import_reading">기록을 읽고 확인하는 중…</string>
     <string name="history_import_merging">단어를 합치는 중…</string>
-    <string name="history_import_committing">사전을 저장하는 중…</string>
+    <string name="history_import_committing">입력 기록 저장 중…</string>
     <string name="history_import_read">유효한 기록 %1$d개 읽음</string>
     <string name="history_import_amount">%2$d개 중 %1$d개</string>
     <string name="history_import_cancelled">가져오기를 취소했습니다.</string>

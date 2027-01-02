@@ -1,17 +1,17 @@
 <resources>
-    <string name="dictionary_my_terms">Meine Wörter</string>
+    <string name="dictionary_my_terms">Eigene Wörter</string>
     <string name="history_import_title">Aus Rime importieren</string>
-    <string name="history_import_note">Lokale Pinyin-Einträge aus Rime übernehmen. Bei gleichen Wörtern bleiben die höhere Häufigkeit und alle Lesungen erhalten.</string>
+    <string name="history_import_note">Mandarin-Auswahlen aus Rime in den Eingabeverlauf importieren. Wörter sind sofort per Code auffindbar. Das persönliche Modell lernt ihre Häufigkeit.</string>
     <string name="history_import_file">Rime-Datei importieren</string>
     <string name="history_import_result">Neu %1$d, aktualisiert %2$d, doppelt %3$d, übersprungen %4$d.</string>
-    <string name="history_import_total">Meine Wörter auf Mandarin insgesamt %1$d.</string>
+    <string name="history_import_total">Der Mandarin-Eingabeverlauf enthält jetzt %1$d Wörter.</string>
     <string name="history_import_failed">Import fehlgeschlagen. Prüfe Quelle, Dateizugriff und freien Speicherplatz.</string>
     <string name="history_import_no_snapshot">Lokale Pinyin-Daten aus Rime konnten nicht importiert werden. Versuche es im Leerlauf erneut oder wähle im Menü „Rime-Datei importieren“.</string>
     <string name="history_import_unchanged">Keine Änderungen. Doppelt %1$d, übersprungen %2$d.</string>
     <string name="history_import_preparing">Import wird vorbereitet…</string>
     <string name="history_import_reading">Einträge werden gelesen und geprüft…</string>
     <string name="history_import_merging">Wörter werden zusammengeführt…</string>
-    <string name="history_import_committing">Wörterbuch wird gespeichert…</string>
+    <string name="history_import_committing">Eingabeverlauf wird gespeichert…</string>
     <string name="history_import_read">Gelesene gültige Einträge %1$d</string>
     <string name="history_import_amount">%1$d von %2$d Wörtern</string>
     <string name="history_import_cancelled">Import abgebrochen.</string>

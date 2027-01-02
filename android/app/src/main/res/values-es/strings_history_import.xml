@@ -1,17 +1,17 @@
 <resources>
     <string name="dictionary_my_terms">Mis palabras</string>
     <string name="history_import_title">Importar de Rime</string>
-    <string name="history_import_note">Añade las selecciones locales de mandarín de Rime. Para cada palabra se conservan la frecuencia más alta y todas las lecturas.</string>
+    <string name="history_import_note">Importa las selecciones en mandarín de Rime al historial. Podrás buscarlas por código de inmediato y entrenar tu modelo con sus frecuencias.</string>
     <string name="history_import_file">Importar archivo de Rime</string>
     <string name="history_import_result">Nuevas %1$d, actualizadas %2$d, duplicadas %3$d y omitidas %4$d.</string>
-    <string name="history_import_total">Ahora hay %1$d palabras de mandarín en Mis palabras.</string>
+    <string name="history_import_total">El historial de mandarín contiene %1$d palabras.</string>
     <string name="history_import_failed">No se pudo importar. Comprueba el origen, los permisos del archivo y el espacio disponible.</string>
     <string name="history_import_no_snapshot">No se pudo importar el historial local de pinyin de Rime. Vuelve a intentarlo en reposo o elige Importar archivo de Rime en el menú.</string>
     <string name="history_import_unchanged">Sin cambios. Duplicadas %1$d y omitidas %2$d.</string>
     <string name="history_import_preparing">Preparando la importación…</string>
     <string name="history_import_reading">Leyendo y verificando registros…</string>
     <string name="history_import_merging">Combinando palabras…</string>
-    <string name="history_import_committing">Guardando el diccionario…</string>
+    <string name="history_import_committing">Guardando el historial…</string>
     <string name="history_import_read">Registros válidos leídos %1$d</string>
     <string name="history_import_amount">%1$d de %2$d palabras</string>
     <string name="history_import_cancelled">Importación cancelada.</string>

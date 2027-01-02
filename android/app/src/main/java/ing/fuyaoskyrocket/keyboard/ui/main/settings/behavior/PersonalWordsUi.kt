@@ -37,11 +37,12 @@ internal enum class WordOrder(val label: Int) {
 }
 
 /** Sort once per snapshot and ordering, then search in that order without copying the unfiltered list. */
-internal class OrderedWords(entries: List<PersonalWord>, order: WordOrder) {
-    private val rows = entries.sortedWith(when (order) {
+internal class OrderedWords(entries: List<PersonalWord>, order: WordOrder, history: Boolean = true) {
+    private val byUsage = when (order) {
         WordOrder.Recent -> compareByDescending<PersonalWord> { it.lastUsed }.thenByDescending { it.count }
         WordOrder.Count -> compareByDescending<PersonalWord> { it.count }.thenByDescending { it.lastUsed }
-    }.thenBy { it.text })
+    }.thenBy { it.text }
+    private val rows = entries.sortedWith(if (history) byUsage else compareBy<PersonalWord> { it.review }.then(byUsage))
 
     fun matchingWords(query: String, checkActive: () -> Unit = {}): List<PersonalWord> {
         val search = query.trim().takeIf { it.isNotEmpty() }?.let(::PersonalWordQuery) ?: return rows
@@ -68,6 +69,7 @@ internal class WordDraft(val language: DictionaryLanguage, val original: Persona
     private val sounds = original?.readings.orEmpty().joinToString(", ")
     var word by mutableStateOf(initial)
     var reading by mutableStateOf(sounds)
+    val previous get() = original?.takeIf { it.manual || it.review }?.id
     val changed get() = word != initial || reading != sounds
 }
 
@@ -125,7 +127,11 @@ internal fun WordEditor(tools: DictionaryTools, draft: WordDraft) {
         if (draft.changed) discard = true else tools.draft = null
     }
     val language = draft.language
-    val title = stringResource(if (draft.original == null) R.string.add else R.string.edit)
+    val title = stringResource(when {
+        draft.original == null -> R.string.add
+        draft.original.manual -> R.string.edit
+        else -> R.string.candidate_save_word
+    })
     FuyaoDialog(show = true, title = "$title  " + stringResource(language.title), onDismissRequest = ::close) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -138,10 +144,10 @@ internal fun WordEditor(tools: DictionaryTools, draft: WordDraft) {
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done))
             if (tools.error != 0) FuyaoText(stringResource(tools.error), color = AppUiTheme.errorText)
             val readable = language == DictionaryLanguage.English || readingList(draft.reading).isNotEmpty() ||
-                (draft.original != null && draft.original.text == draft.word.trim() && draft.original.readings.isEmpty())
+                (draft.previous != null && draft.original != null && draft.original.text == draft.word.trim() && draft.original.readings.isEmpty())
             DialogButtons(stringResource(R.string.save), !tools.busy && draft.word.isNotBlank() && readable, ::close) {
                 tools.perform {
-                    PersonalWords.save(language.method, draft.word, readingList(draft.reading), draft.original?.id)
+                    PersonalWords.save(language.method, draft.word, readingList(draft.reading), draft.previous)
                 }
             }
         }
@@ -197,12 +203,16 @@ internal fun LearningSheet(language: DictionaryLanguage, tools: DictionaryTools,
 @Composable
 private fun PersonalRow(
     word: PersonalWord, language: DictionaryLanguage, tools: DictionaryTools, exits: DeleteEffects,
-    date: DateFormat, open: Boolean, expand: () -> Unit
+    date: DateFormat, history: Boolean, open: Boolean, expand: () -> Unit
 ) {
     val selected = tools.selected
     val checked = selected?.contains(word.id) == true
     val summary = listOfNotNull(
-        word.readings.joinToString(", ").ifBlank { null },
+        (if (history) word.historyReadings else word.readings).joinToString(", ").ifBlank { null },
+        if (history && word.review) stringResource(R.string.word_review) else null,
+        if (history && word.imported) stringResource(R.string.word_rime_source) else null,
+        if (history && word.derived) stringResource(R.string.word_create) else null,
+        if (history && word.manual) stringResource(R.string.dictionary_my_terms) else null,
         stringResource(R.string.word_times, word.count),
         word.lastUsed.takeIf { it > 0L }?.let { date.format(Date(it)) },
         when (word.choice) {
@@ -232,7 +242,10 @@ private fun PersonalRow(
                     })
                 }
             }
-            SettingsAction(R.string.edit, !tools.busy) { tools.error = 0; tools.draft = WordDraft(language, word) }
+            SettingsAction(if (word.manual) R.string.edit else R.string.candidate_save_word, !tools.busy) {
+                tools.error = 0
+                tools.draft = WordDraft(language, word)
+            }
             SettingsAction(R.string.delete, !tools.busy, destructive = true) { tools.deleting = setOf(word.id) }
         }
     }
@@ -242,7 +255,7 @@ private fun PersonalRow(
 internal fun PersonalWordList(
     language: DictionaryLanguage, tools: DictionaryTools, query: WordQuery, list: LazyListState,
     padding: PaddingValues, languagePicker: @Composable () -> Unit, pending: Pair<String, String>?,
-    migrationFailed: Boolean
+    migrationFailed: Boolean, history: Boolean, active: Boolean
 ) {
     val version by LocalLearning.revision.collectAsStateWithLifecycle()
     var retry by remember { mutableIntStateOf(0) }
@@ -252,14 +265,14 @@ internal fun PersonalWordList(
     var found by remember(language) { mutableStateOf<List<PersonalWord>?>(null, referentialEqualityPolicy()) }
     LaunchedEffect(language, version, retry) {
         // Do not show the old row count next to a new import receipt while loading a large merge.
-        if (language == DictionaryLanguage.Mandarin &&
+        if (history && language == DictionaryLanguage.Mandarin &&
             (tools.importer.busy || tools.importer.receipt != null || HistoryImports.migration.value != null)) {
             source = null
             ordered = null
             found = null
         }
         try {
-            source = PersonalWords.list(language.method)
+            source = PersonalWords.list(language.method,history)
             failed = false
         } catch (cancel: CancellationException) {
             throw cancel
@@ -271,7 +284,7 @@ internal fun PersonalWordList(
     val text = query.text
     val order = query.order
     LaunchedEffect(source, order) {
-        ordered = source?.let { withContext(Dispatchers.Default) { OrderedWords(it, order) } }
+        ordered = source?.let { withContext(Dispatchers.Default) { OrderedWords(it, order, history) } }
     }
     LaunchedEffect(ordered, text) {
         val words = ordered
@@ -300,6 +313,9 @@ internal fun PersonalWordList(
     }
     RememberWordPosition(query, list, found != null || failed)
     val results = found.orEmpty()
+    val confirmed = remember(found) {
+        if (history) results.size else results.indexOfFirst { it.review }.takeIf { it >= 0 } ?: results.size
+    }
     val keys = remember(found) {
         object : AbstractList<String>() {
             override val size get() = results.size
@@ -310,13 +326,13 @@ internal fun PersonalWordList(
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val date = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
     var expanded by remember(language, text, order, tools.selected != null) { mutableStateOf<String?>(null) }
-    FuyaoBackHandler(expanded != null) { expanded = null }
+    FuyaoBackHandler(active && expanded != null) { expanded = null }
     val prefs = AppPrefs.getInstance().keyboard
     rememberPreferenceRevision(prefs)
     FuyaoLazyPage(Modifier.deleteViewport(exits), state = list, padding = padding, safe = false) {
         item { languagePicker() }
         if (tools.selected == null) {
-            if (language == DictionaryLanguage.Mandarin) item {
+            if (history && language == DictionaryLanguage.Mandarin) item {
                 if (migrationFailed) MigrationRetry(tools)
                 else SettingsGroup {
                     NoteText(stringResource(R.string.history_import_note))
@@ -337,7 +353,7 @@ internal fun PersonalWordList(
                 }
             }
         }
-        if (!prefs.lmLearning.getValue()) item { PageNote(stringResource(R.string.dictionary_learning_off)) }
+        if (history && !prefs.lmLearning.getValue()) item { PageNote(stringResource(R.string.dictionary_learning_off)) }
         when {
             failed -> item {
                 SettingsGroup {
@@ -351,26 +367,32 @@ internal fun PersonalWordList(
                     else R.string.native_dictionary_no_match))
             }
             else -> {
-                item { PageNote(stringResource(R.string.lm_term_count, results.size)) }
-                items(results, key = { it.id }) { word ->
-                    PersonalRow(word, language, tools, exits, date, expanded == word.id) {
+                item { PageNote(stringResource(R.string.lm_term_count, confirmed)) }
+                val row: @Composable (PersonalWord) -> Unit = { word ->
+                    PersonalRow(word, language, tools, exits, date, history, expanded == word.id) {
                         expanded = if (expanded == word.id) null else word.id
                     }
+                }
+                items(results.subList(0,confirmed), key = { it.id }) { row(it) }
+                if (confirmed < results.size) {
+                    item { PageNote(stringResource(R.string.word_review)) }
+                    items(results.subList(confirmed,results.size), key = { it.id }) { row(it) }
                 }
             }
         }
     }
+    if (!active) return
     val ids = tools.deleting ?: return
     val caption = if (ids.size == 1) results.find { it.id in ids }?.text else null
     FuyaoConfirmDialog(true, stringResource(R.string.delete),
-        listOfNotNull(caption, stringResource(R.string.word_delete, ids.size)).joinToString("\n"),
+        listOfNotNull(caption, stringResource(if (history) R.string.word_delete else R.string.word_remove_personal, ids.size)).joinToString("\n"),
         stringResource(R.string.delete), stringResource(android.R.string.cancel), {
             tools.deleting = null
             expanded = null
             if (ids.size == 1) exits.capture(ids.first())
             tools.perform {
                 try {
-                    PersonalWords.choose(ids, Choice.Delete)
+                    PersonalWords.delete(ids,history)
                 } catch (failure: Exception) {
                     if (ids.size == 1) exits.cancel(ids.first())
                     throw failure
