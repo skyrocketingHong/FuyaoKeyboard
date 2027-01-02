@@ -352,6 +352,10 @@ internal object Profiles {
         return addTemplate(template)
     }
 
+    @Synchronized fun missingNativeTemplates(): List<KeyboardProfile> = nativeMethods.filter { method ->
+        NativeLexicons.available(method) && catalog.items.none { it.id == "native:$method" && it.method == method }
+    }.map(::nativeTemplate)
+
     @Synchronized fun removedRime(): List<KeyboardProfile> = catalog.schemas.mapNotNull { id ->
         if ("rime:$id" in catalog.removedTemplates) rimeTemplate(id) else null
     }

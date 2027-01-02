@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -26,7 +27,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ing.fuyaoskyrocket.keyboard.R
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsDestination
 import ing.fuyaoskyrocket.keyboard.data.prefs.SettingsGroup
-import ing.fuyaoskyrocket.keyboard.nativeime.NativeLexicons
 import ing.fuyaoskyrocket.keyboard.rime.update.RimeUpdateService
 import ing.fuyaoskyrocket.keyboard.ui.compose.PageNote
 import ing.fuyaoskyrocket.keyboard.ui.compose.SettingsScaffold
@@ -210,55 +210,55 @@ internal fun KeyboardPage.SwitchingPage() {
     }
 }
 
+private enum class AddAction { Enable, Restore, Locate }
+private data class ProfileOption(val profile: KeyboardProfile, val action: AddAction)
+
 @Composable
 internal fun KeyboardPage.AddProfilePage() {
-    val all = profileSnapshot()
+    val revision by Profiles.revision.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val other = stringResource(R.string.profiles_other)
     val importer = viewModel<DictionaryImport>(activity)
     val update by RimeUpdateService.manager.state.collectAsStateWithLifecycle()
-    val available = all.filter { Profiles.available(it) }
-    val inactive = available.filterNot { it.enabled }
-    val missing = all.filterNot { Profiles.available(it) }
-    val removed = Profiles.removedRime()
-    val methods = nativeMethods.filter { method ->
-        NativeLexicons.available(method) && available.none { it.id == "native:$method" && it.method == method }
-    }
     val idle = !importer.busy && !update.isInProgress
-    fun add(item: KeyboardProfile) {
+    val groups = remember(revision, locale, other) {
+        val options = buildList {
+            val (available, missing) = Profiles.all().partition(Profiles::available)
+            available.filterNot { it.enabled }.forEach { add(ProfileOption(it, AddAction.Enable)) }
+            Profiles.missingNativeTemplates().forEach { add(ProfileOption(it, AddAction.Restore)) }
+            Profiles.removedRime().forEach { add(ProfileOption(it, AddAction.Restore)) }
+            missing.forEach { add(ProfileOption(it, AddAction.Locate)) }
+        }
+        groupByInputLanguage(options, locale, other) { it.profile.language }
+    }
+
+    fun open(option: ProfileOption) {
         if (!idle) {
             context.toast(R.string.profile_add_busy)
             return
         }
-        if (Profiles.update(item.id) { it.copy(enabled = true) }) openCreatedProfile(item.id)
-        else context.toast(R.string.profile_add_failed)
+        val item = option.profile
+        val id = when (option.action) {
+            AddAction.Enable -> item.id.takeIf { Profiles.update(item.id) { it.copy(enabled = true) } }
+            AddAction.Restore -> if (item.native) Profiles.addNative(item.method) else Profiles.addRime(item.schemaId)
+            AddAction.Locate -> item.id
+        }
+        id?.let(::openCreatedProfile) ?: context.toast(R.string.profile_add_failed)
     }
+
     WithHeader(R.string.profiles_add) {
         SettingsScreen {
-            val native = inactive.filter { it.native }
-            if (native.isNotEmpty() || methods.isNotEmpty()) {
-                FuyaoSettingsGroup(stringResource(R.string.profiles_add_native)) {
-                    for (item in native) FuyaoNavigationPreference(title = item.name,
-                        summary = item.bindingSummary(), onOpen = { add(item) })
-                    for (method in methods) SettingsDestination(methodLabel(method), enabled = idle) {
-                        Profiles.addNative(method)?.let(::openCreatedProfile) ?: context.toast(R.string.profile_add_failed)
+            for (group in groups) key(group.tag) {
+                FuyaoSettingsGroup(group.title) {
+                    for (option in group.items) key(option.profile.id, option.action) {
+                        val item = option.profile
+                        val summary = if (option.action == AddAction.Locate)
+                            stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing)
+                        else item.bindingSummary(includeLanguage = false)
+                        FuyaoNavigationPreference(item.name, { open(option) }, summary)
                     }
                 }
-            }
-            val rime = inactive.filterNot { it.native }
-            if (rime.isNotEmpty() || removed.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_add_rime)) {
-                for (item in rime) FuyaoNavigationPreference(title = item.name,
-                    summary = item.bindingSummary(), onOpen = { add(item) })
-                for (item in removed) FuyaoNavigationPreference(title = item.name,
-                    summary = item.bindingSummary(), onOpen = {
-                        if (!idle) context.toast(R.string.profile_add_busy)
-                        else Profiles.addRime(item.schemaId)?.let(::openCreatedProfile)
-                            ?: context.toast(R.string.profile_add_failed)
-                    })
-            }
-            if (missing.isNotEmpty()) FuyaoSettingsGroup(stringResource(R.string.profiles_missing)) {
-                for (item in missing) FuyaoNavigationPreference(title = item.name,
-                    summary = stringResource(if (item.native) R.string.profiles_native_missing else R.string.profiles_rime_missing),
-                    onOpen = { openCreatedProfile(item.id) })
             }
             DictionarySourcePicker(importer, enabled = !update.isInProgress) {
                 FuyaoSettingsGroup(stringResource(R.string.rime_title)) {

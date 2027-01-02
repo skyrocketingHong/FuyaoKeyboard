@@ -22,10 +22,11 @@ private val inputLanguages = listOf(
 )
 
 @Composable
-internal fun KeyboardProfile.bindingSummary(): String {
+internal fun KeyboardProfile.bindingSummary(includeLanguage: Boolean = true): String {
     val layoutName = stringResource(if (layout == "nine") R.string.binding_nine else R.string.profile_qwerty)
     val methodName = if (native) stringResource(methodLabel(method)) else null
-    return listOfNotNull(engineLabel(), methodName?.takeUnless { it == name }, languageName(language), layoutName)
+    return listOfNotNull(engineLabel(), methodName?.takeUnless { it == name },
+        if (includeLanguage) languageName(language) else null, layoutName)
         .distinct().joinToString(" / ")
 }
 
